@@ -1,0 +1,42 @@
+//
+// Copyright 2026 Delphix
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+//
+// Resolves every resolvable configuration of every project, so that the dependency jars
+// are downloaded into the Gradle home without compiling anything. Used with
+// "gradlew -I <this file> resolveAllDependencies" by the agents-internal role, which cannot
+// run the real build tasks at image-build time: the schema module's code generation needs a
+// live Postgres. A configuration that does not resolve is reported and skipped; the build
+// that needs it will say so itself.
+//
+allprojects {
+  tasks.register("resolveAllDependencies") {
+    notCompatibleWithConfigurationCache("resolves configurations at execution time")
+    doLast {
+      def failed = []
+      configurations.matching { it.canBeResolved }.each { c ->
+        try {
+          c.resolve()
+        } catch (Exception e) {
+          failed << c.name
+        }
+      }
+      if (failed) {
+        logger.lifecycle("${project.path}: ${failed.size()} configuration(s) did not resolve")
+      }
+    }
+  }
+}

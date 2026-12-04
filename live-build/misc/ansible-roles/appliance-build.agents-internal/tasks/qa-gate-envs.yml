@@ -1,0 +1,70 @@
+#
+# Copyright 2026 Delphix
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+---
+#
+# Build dlpx-qa-gate's Python environments (./gradlew build_envs) into the image, so an
+# agent that needs QARunner, git review or the repo's pre-commit hook on a fresh VM finds
+# them ready instead of spending the first several minutes of its run building them.
+#
+# The environments are what the checkout's own wrappers look for: QARunner and pre-commit
+# both refuse to run until build/py-envs exists. The bugfix pipeline's qa-gate-build-envs.sh
+# treats build/py-envs/run3/bin/python being present, with no build state of its own, as
+# "ready" and does not rebuild, which is why this task checks for exactly that file.
+#
+# The environments reflect dlpx-qa-gate as cloned into this image. They are only as
+# current as the image build: a requirements change merged afterwards is not in them until
+# the next image is built, or someone runs "./gradlew build_envs" on the VM.
+#
+# build_envs needs a JDK from 8 to 13 (17 does not work) and a Python from 3.9 to 3.11 on
+# PATH. The default JDK on this image is 8, but JAVA_HOME is set explicitly so that the
+# choice does not depend on what the build host's alternatives point at.
+#
+- name: Build dlpx-qa-gate's Python environments
+  ansible.builtin.command:
+    cmd: ./gradlew --no-daemon build_envs
+    chdir: "{{ agents_internal_src_dir }}/dlpx-qa-gate"
+    creates: "{{ agents_internal_src_dir }}/dlpx-qa-gate/build/py-envs/run3/bin/python"
+  environment:
+    JAVA_HOME: "{{ agents_internal_qa_gate_java_home }}"
+    PATH: "{{ agents_internal_qa_gate_java_home }}/bin:{{ lookup('env', 'PATH') }}"
+    # The delphix user's Gradle home, so the wrapper's distribution and the plugin
+    # downloads stay available to later Gradle runs in the checkout instead of landing
+    # in /root.
+    GRADLE_USER_HOME: "{{ agents_internal_home_dir }}/.gradle"
+    # The build runs as root, so pip would otherwise leave its cache in /root/.cache.
+    PIP_NO_CACHE_DIR: "1"
+  register: qa_gate_envs
+  until: qa_gate_envs is succeeded
+  retries: 2
+  delay: 10
+
+# A build that exits 0 without producing the interpreter is a failure, not a success. The
+# pipeline's own script refuses to trust the exit code alone for the same reason.
+- name: Check that the dlpx-qa-gate environment has a working interpreter
+  ansible.builtin.command:
+    cmd: "{{ agents_internal_src_dir }}/dlpx-qa-gate/build/py-envs/run3/bin/python --version"
+  changed_when: false
+
+# After the build, not before: it ran as root. -P, as for the git-utils virtualenv, so the
+# links inside the environments are not followed out of the tree.
+- name: Give dlpx-qa-gate's build output and the Gradle home to delphix
+  ansible.builtin.command:
+    cmd: >
+      chown -R -P delphix:staff
+      {{ agents_internal_src_dir }}/dlpx-qa-gate
+      {{ agents_internal_home_dir }}/.gradle
+  changed_when: false
