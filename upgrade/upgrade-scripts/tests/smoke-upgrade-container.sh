@@ -67,7 +67,7 @@ require_prereqs() {
 contains_line() {
 	local output="$1"
 	local needle="$2"
-	printf '%s\n' "$output" | grep -Fxq "$needle"
+	grep -Fxq "$needle" <<<"$output"
 }
 
 main() {
