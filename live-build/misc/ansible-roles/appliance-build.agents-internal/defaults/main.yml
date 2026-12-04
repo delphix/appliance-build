@@ -27,6 +27,24 @@ agents_internal_home_dir: /home/delphix
 agents_internal_src_dir: "{{ agents_internal_home_dir }}/src"
 
 #
+# The JDK dlpx-qa-gate's build_envs runs under. It must be from 8 to 13; 17, which this image
+# also carries, does not work.
+#
+agents_internal_qa_gate_java_home: /usr/lib/jvm/java-8-openjdk-amd64
+
+#
+# The system libraries headless Chrome needs to run the UI's Karma tests in apigw-services.
+#
+agents_internal_chrome_libraries:
+  - libgbm1
+  - libnss3
+  - libxss1
+  - libatk-bridge2.0-0t64
+  - libgtk-3-0t64
+  - libxshmfence1
+  - libasound2t64
+
+#
 # The repositories cloned into ~delphix/src on the internal-claude image, so that an agent
 # on the image can read and modify the sources the Delphix Engine is built from without
 # first having to discover and clone them.
@@ -91,6 +109,7 @@ agents_internal_repos:
   - { name: challenge-response, version: develop }
   - { name: cloud-init, version: develop }
   - { name: connstat, version: develop }
+  - { name: crash-python, version: develop }
   - { name: crypt-blowfish, version: develop }
   - { name: delphix-go, version: master }
   - { name: delphix-rust, version: develop }
@@ -135,7 +154,8 @@ agents_internal_repos:
   # Build, CI, and agent-tooling repositories. Not engine inputs, but the skills already
   # shipped on this image drive them -- git-utils provides git-ab-pre-push, dcoa provides
   # the dc CLI's source of truth, and devops-gate/pipeline-shared hold the Jenkins jobs
-  # those triggers land in.
+  # those triggers land in. bpftrace and dlpx-bugfix-pipeline are here for the same reason:
+  # the bugfix jobs read them from ~delphix/src, so cloning them on every run is wasted time.
   #
   - { name: devops-gate, version: main }
   - { name: git-utils, version: main }
@@ -146,6 +166,8 @@ agents_internal_repos:
   - { name: dlpx-claude-plugins, version: main }
   - { name: platform-team-claude-plugins, version: main }
   - { name: cd-aidlc, version: main }
+  - { name: bpftrace, version: develop }
+  - { name: dlpx-bugfix-pipeline, version: main }
 
   #
   # The dashboard over the claude-automation Jenkins jobs, whose publisher job is in

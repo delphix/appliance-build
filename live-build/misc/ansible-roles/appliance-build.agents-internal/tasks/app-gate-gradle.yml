@@ -1,0 +1,76 @@
+#
+# Copyright 2026 Delphix
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+---
+#
+# Pre-fetch the dependencies of dlpx-app-gate's Gradle build into root's Gradle home, so the
+# first Gradle command an agent runs on a fresh VM does not spend several minutes downloading
+# them.
+#
+# It is root's Gradle home on purpose. The build tasks an agent runs here (dxosTest, secretDb,
+# the pre-flight checks) are run with sudo, because they need root for ZFS and for the test
+# domain. Under sudo the JVM's user.home is /root even with -E, so Gradle looks in
+# /root/.gradle; a cache in the delphix user's home would never be read by those runs.
+#
+# Only the dependencies are fetched, not the build outputs. The module compile needs the schema
+# module's generated code, and that needs a live Postgres, which an image build does not have.
+# What this saves is the download part of a first run, measured on a VM cloned from this
+# image at about 3.5 minutes of an 11-minute cold compile of one module. The Gradle home
+# grows by roughly 900MB.
+#
+# Dependencies move as dlpx-app-gate does, so this is only as current as the image build:
+# anything added since is downloaded on first use, as it is today.
+#
+# The init script is copied into the image first. This role runs inside the image's chroot,
+# where the role's own files/ directory on the build host does not exist, so Gradle cannot be
+# pointed at it there.
+- name: Put the dependency-resolving Gradle init script into the image
+  ansible.builtin.copy:
+    src: resolve-all-dependencies.init.gradle
+    dest: /tmp/resolve-all-dependencies.init.gradle
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Pre-fetch dlpx-app-gate's Gradle dependencies
+  ansible.builtin.command:
+    cmd: >
+      ./gradlew --console=plain --no-daemon
+      -I /tmp/resolve-all-dependencies.init.gradle
+      resolveAllDependencies
+    chdir: "{{ agents_internal_src_dir }}/dlpx-app-gate/appliance"
+    creates: /root/.gradle/caches/modules-2
+  register: app_gate_gradle
+  until: app_gate_gradle is succeeded
+  retries: 2
+  delay: 10
+
+- name: Remove the Gradle init script from the image
+  ansible.builtin.file:
+    path: /tmp/resolve-all-dependencies.init.gradle
+    state: absent
+
+# The build leaves a Gradle project cache and build directories in the checkout, owned by
+# root. Remove them: the checkout should be as cloned, and an agent that runs Gradle under
+# sudo creates them itself. safe.directory because root is not the owner and git otherwise
+# refuses to run ("detected dubious ownership").
+- name: Remove what the dependency pre-fetch left in the dlpx-app-gate checkout
+  ansible.builtin.command:
+    cmd: >
+      git -c safe.directory={{ agents_internal_src_dir }}/dlpx-app-gate
+      -C {{ agents_internal_src_dir }}/dlpx-app-gate
+      clean -xfdq
+  changed_when: false
