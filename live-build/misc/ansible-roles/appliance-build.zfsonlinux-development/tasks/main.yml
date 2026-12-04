@@ -43,7 +43,7 @@
       - libtirpc-dev
       - libtool-bin
       - libudev-dev
-      - llvm-14
+      - llvm
       - lsscsi
       - mandoc
       - mold
