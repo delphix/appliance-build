@@ -31,6 +31,15 @@ source /usr/share/livecd-rootfs/live-build/functions
 # for development) or external uses (e.g. we'll give it to customers).
 #
 case "$APPLIANCE_VARIANT" in
+internal-dct)
+	#
+	# DCT runs its full container stack, and loads its images, on first
+	# boot. At 2 vCPUs / 8 GB that starves the VM, so it never finishes
+	# booting when it's imported into DCenter (TOOL-31891, APIGW-34130).
+	#
+	CPUS_COUNT=8
+	MEMORY_MB=$((16 * 1024))
+	;;
 internal-*)
 	CPUS_COUNT=2
 	MEMORY_MB=$((8 * 1024))
