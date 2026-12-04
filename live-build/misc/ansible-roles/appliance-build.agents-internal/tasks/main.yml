@@ -78,6 +78,15 @@
       - npm
     state: present
 
+# The system libraries headless Chrome needs, for the UI tests in apigw-services: yarn
+# install downloads Chrome itself but not these. The t64 names are the real packages on
+# this release; the unsuffixed names only resolve as virtual provides, which the apt module
+# does not accept.
+- name: Install the system libraries headless Chrome needs
+  ansible.builtin.apt:
+    name: "{{ agents_internal_chrome_libraries }}"
+    state: present
+
 # The DCenter CLI, so skills can run `dc` on the image itself rather than over ssh to
 # dlpxdc.co -- a clone carries authorized_keys but no private key to make that hop with. It
 # gets its own virtualenv because dlpxdccommand pins boto3/botocore, which would fight the
@@ -278,6 +287,17 @@
 # file is what stops a build where that ordering was lost.
 - name: Build git-utils' Python environment
   ansible.builtin.import_tasks: git-utils-venv.yml
+
+# dlpx-qa-gate's Python environments, built after the ownership task above for the same
+# reason as the virtualenv: the build runs as root, and the ownership task would otherwise
+# not reach what it creates. See the file for what depends on them.
+- name: Build dlpx-qa-gate's Python environments
+  ansible.builtin.import_tasks: qa-gate-envs.yml
+
+# dlpx-app-gate's Gradle dependencies, after the ownership task above so that the checkout is
+# settled before the build touches it. Root's Gradle home, not delphix's; the file says why.
+- name: Pre-fetch dlpx-app-gate's Gradle dependencies
+  ansible.builtin.import_tasks: app-gate-gradle.yml
 
 - name: Allow apt sources to be modified post-boot
   ansible.builtin.copy:
