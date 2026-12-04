@@ -84,7 +84,7 @@ build_dir="$TOP/live-build/build/$ARTIFACT_NAME"
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-cp -r "$TOP/live-build/auto" "$build_dir"
+cp -R "$TOP/live-build/auto" "$build_dir"
 
 #
 # Always copy over configuration hooks. If the run type is "all", then copy
@@ -92,9 +92,9 @@ cp -r "$TOP/live-build/auto" "$build_dir"
 #
 rsync -a --exclude="hooks" "$TOP/live-build/config" "$build_dir"
 mkdir -p "$build_dir/config/hooks"
-cp -r "$TOP/live-build/config/hooks/configuration/." "$build_dir/config/hooks"
+cp -R "$TOP/live-build/config/hooks/configuration/." "$build_dir/config/hooks"
 if [[ "$RUN_TYPE" == "$ALL_RUN_TYPE" || "$RUN_TYPE" == "$VM_RUN_TYPE" ]]; then
-	cp -r "$TOP/live-build/config/hooks/$VM_RUN_TYPE/." "$build_dir/config/hooks"
+	cp -R "$TOP/live-build/config/hooks/$VM_RUN_TYPE/." "$build_dir/config/hooks"
 fi
 
 sed "s/@@PLATFORM@@/$APPLIANCE_PLATFORM/" \
@@ -112,7 +112,7 @@ if [[ -d "$TOP/live-build/variants/$APPLIANCE_VARIANT/package-lists" ]]; then
 	done
 fi
 
-cp -r "$TOP/live-build/variants/$APPLIANCE_VARIANT/ansible" "$build_dir"
+cp -R "$TOP/live-build/variants/$APPLIANCE_VARIANT/ansible" "$build_dir"
 
 cd "$build_dir"
 
