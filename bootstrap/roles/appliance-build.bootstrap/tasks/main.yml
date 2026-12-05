@@ -112,6 +112,19 @@
     state: link
   when: not debootstrap_suite_script.stat.exists
 
+# A branch that builds against a newer Ubuntu release (e.g. os-upgrade) points apt at that release's
+# mirror, but the build server image is still the older release. Later build steps install
+# python3-pip and python3-venv from the mirror, which moves the system Python to the newer release.
+# A pip package installed before that move is not found by the newer Python, which breaks awscli.
+# Move the system Python first so awscli is installed for the Python that stays in place.
+- name: Update the system Python to the version the apt sources provide
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-pip
+      - python3-venv
+    state: latest
+
 # awscli is distributed via pip or snap on 24.04. While the package is not required by the product,
 # it is required by appliance-build itself.
 - name: Install awscli python package
