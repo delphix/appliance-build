@@ -123,7 +123,7 @@
       - python3
       - python3-pip
       - python3-venv
-    state: latest
+    state: latest # noqa: package-latest
 
 # awscli is distributed via pip or snap on 24.04. While the package is not required by the product,
 # it is required by appliance-build itself.
