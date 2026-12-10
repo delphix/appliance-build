@@ -319,6 +319,25 @@
       {{ agents_internal_instructions }}
 
 #
+#
+# The jobs that run on this image build and test a checkout; none of them runs the management
+# stack, and their VM setup switches delphix-mgmt and delphix-osadmin off as soon as it can.
+# Left enabled, they make a first boot wait about seven minutes, because default.target pulls
+# in delphix.target and that waits for delphix-mgmt to finish starting. Mask them so neither
+# ever starts, on this boot or any other. Masking, not just disabling: a disabled unit is still
+# started by anything that depends on it, and a package upgrade can enable it again. Postgres
+# is left alone. It needs neither unit (delphix-mgmt requires it, not the other way round), it
+# starts within seconds of boot, and nothing here waits for it.
+#
+- name: Mask the management stack so a first boot does not wait for it
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    masked: true
+  with_items:
+    - delphix-mgmt.service
+    - delphix-osadmin.service
+
 # Last in the role, deliberately: it checks that nothing above it chowned its way out of
 # ~delphix/src through the git-utils virtualenv. Keep any task added to this role above
 # this import.
