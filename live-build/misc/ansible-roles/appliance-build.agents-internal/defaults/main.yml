@@ -214,11 +214,8 @@ agents_internal_instructions: |
     escalation postmortems, CI known failures, investigations, subsystem notes.
   - Before investigating or root-causing a Delphix problem, git -C $KG_DIR pull and
     read $KG_DIR/INDEX.md for prior art.
-  - Record anything a teammate could reuse with the kg skills: /kg:ingest, or
-    kg:ingest-escl-postmortem / kg:ingest-known-failure for those cases. Where the
-    harness has no skills, read their SKILL.md under
-    ~delphix/src/platform-team-claude-plugins/plugins/kg/skills/ and follow it. Never
-    hand-edit INDEX.md; it is generated. The kg skills push to main directly, no PR.
+  - Record anything a teammate could reuse there, following $KG_DIR/CLAUDE.md:
+    INDEX.md is generated, and writes go to main rather than projects/ branches.
 
   ## Tools
   - dc (DCenter CLI) runs locally. Interactively, run dc login once; in automation,
@@ -231,9 +228,6 @@ agents_internal_instructions: |
   - Name development branches projects/<slug>. Delphix branch protection permits
     creating, force-pushing, and deleting branches only under projects/; other
     namespaces are rejected.
-  - Commit, branch, PR and linking conventions come from the git, github and writing
-    plugins in ~delphix/src/platform-team-claude-plugins/plugins/. Claude Code loads
-    them as skills; other harnesses can read the SKILL.md files there directly.
 
   ## Agent configuration
   - These instructions come from the appliance-build.agents-internal role. Each
