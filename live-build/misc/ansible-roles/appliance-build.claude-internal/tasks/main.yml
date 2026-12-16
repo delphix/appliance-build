@@ -132,11 +132,12 @@
 # owns can sit beside it. The platform marketplace is read in place from its clone in
 # ~delphix/src -- no GitHub credentials are needed at session start, and automation that
 # checks out a PLUGINS_BRANCH there gets that branch's plugins. Only plugins the platform
-# team has vetted are enabled; zfs and hotfix depend on git and blackbox, which are
-# listed so the whole enabled set is visible here. attribution is pinned true here too,
-# so no user or project setting can turn Claude co-authorship off. The auto-updater is
-# off because the image pins Claude Code's version; left on, it would install a newer
-# copy under ~/.local/bin, ahead of the pinned one on a login shell's PATH.
+# team has vetted are enabled; zfs and hotfix depend on git and blackbox, and jira on
+# perf, which are listed so the whole enabled set is visible here. attribution is pinned
+# true here too, so no user or project setting can turn Claude co-authorship off. The
+# auto-updater is off because the image pins Claude Code's version; left on, it would
+# install a newer copy under ~/.local/bin, ahead of the pinned one on a login shell's
+# PATH.
 #
 # This task comes last, after the plugins above are installed. A `claude plugin install`
 # run with these settings already in place leaves the plugin out of
@@ -187,6 +188,7 @@
           "github@delphix-platform-team-claude-plugins": true,
           "writing@delphix-platform-team-claude-plugins": true,
           "blackbox@delphix-platform-team-claude-plugins": true,
+          "perf@delphix-platform-team-claude-plugins": true,
           "superpowers@claude-plugins-official": true,
           "pyright-lsp@claude-plugins-official": true,
           "rust-analyzer-lsp@claude-plugins-official": true
