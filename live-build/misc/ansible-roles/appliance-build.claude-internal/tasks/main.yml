@@ -196,3 +196,37 @@
           "DISABLE_AUTOUPDATER": "1"
         }
       }
+
+# Claude Code skips a plugin when a plugin it declares as a dependency is not enabled,
+# and the session starts without it. Fail the build instead, so a dependency the
+# platform marketplace adds is caught here rather than by a session that is missing the
+# plugin. A dependency named without a marketplace is in the dependent plugin's own
+# marketplace.
+- name: Check that the dependencies of every enabled platform plugin are enabled
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      settings=/etc/claude-code/managed-settings.d/internal-claude.json
+      marketplace=delphix-platform-team-claude-plugins
+      clone={{ agents_internal_src_dir }}/platform-team-claude-plugins
+      plugins=$(jq -r --arg m "@$marketplace" \
+          '.enabledPlugins | to_entries[] | select(.value == true) | .key |
+           select(endswith($m)) | rtrimstr($m)' "$settings")
+      missing=0
+      for plugin in $plugins; do
+          source=$(jq -er --arg p "$plugin" '.plugins[] | select(.name == $p) | .source' \
+              "$clone/.claude-plugin/marketplace.json")
+          deps=$(jq -r --arg m "$marketplace" \
+              '.dependencies // [] | .[] | if type == "object" then .name else . end |
+               if contains("@") then . else . + "@" + $m end' \
+              "$clone/$source/.claude-plugin/plugin.json")
+          for dep in $deps; do
+              if ! jq -e --arg d "$dep" '.enabledPlugins[$d] == true' "$settings" >/dev/null; then
+                  echo "$plugin@$marketplace depends on $dep, which enabledPlugins does not enable" >&2
+                  missing=1
+              fi
+          done
+      done
+      exit "$missing"
+  changed_when: false
