@@ -36,8 +36,41 @@
   # playbook, this one should follow. There are two deliberate differences:
   # delphix-ldap (and the passwordless_ldap_sudo it reads) is left out, because
   # this image is driven as the local delphix user, not by LDAP logins; and
-  # skip_home_source_clones is set, for the reason above.
+  # skip_home_source_clones is set, for the reason above; and the pre_tasks
+  # below, for the reason given there.
   #
+  pre_tasks:
+    #
+    # This image is a development image, not an engine: the jobs that run on it
+    # build and test a checkout, and none of them runs the management stack. But
+    # the delphix-virtualization package, which the masking and virtualization
+    # roles pull in, enables delphix-mgmt and delphix-osadmin when it is first
+    # installed, and with them enabled a first boot waits about seven minutes for
+    # delphix-mgmt to finish starting. The package enables its units with
+    # "systemctl preset", so a preset that says "disable" is all it takes for the
+    # package to install them and leave them off. That has to be in place before
+    # the first role, since the masking role installs the package indirectly, and
+    # it is cleaner than masking after the fact: nothing is enabled and then
+    # undone, and an upgrade does not turn them on, because the package only
+    # enables a unit when it first installs it. (Masking the units beforehand is
+    # not an option: "systemctl preset" fails on a masked unit and so would the
+    # package install.) Postgres is not touched. It has its own entry in the boot
+    # target, does not depend on either unit, and comes up on its own.
+    #
+    - name: Create the systemd preset directory
+      ansible.builtin.file:
+        path: /etc/systemd/system-preset
+        state: directory
+        mode: "0755"
+
+    - name: Keep the management stack off when delphix-virtualization is installed
+      ansible.builtin.copy:
+        dest: /etc/systemd/system-preset/00-internal-claude.preset
+        mode: "0644"
+        content: |
+          disable delphix-mgmt.service
+          disable delphix-osadmin.service
+
   roles:
     - appliance-build.minimal-common
     - appliance-build.minimal-internal
