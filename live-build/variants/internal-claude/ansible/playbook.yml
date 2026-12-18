@@ -30,8 +30,9 @@
     skip_home_source_clones: true
   #
   # This variant is the internal-dev variant plus the agent tooling:
-  # agents-internal for what every agent harness needs, then one role per
-  # harness. Every role up to agents-internal should match the internal-dev
+  # agents-internal for what every agent harness needs, one role per
+  # harness, then ori, which launches those harnesses through OpenRouter.
+  # Every role up to agents-internal should match the internal-dev
   # playbook, in the same order. When a role is added to or removed from that
   # playbook, this one should follow. There are two deliberate differences:
   # delphix-ldap (and the passwordless_ldap_sudo it reads) is left out, because
@@ -52,3 +53,4 @@
     - appliance-build.codex-internal
     - appliance-build.opencode-internal
     - appliance-build.pi-internal
+    - appliance-build.ori-internal
