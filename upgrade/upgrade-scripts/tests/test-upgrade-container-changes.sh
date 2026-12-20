@@ -40,7 +40,7 @@ run_uc() {
 assert_contains_line() {
 	local haystack="$1"
 	local needle="$2"
-	if ! printf '%s\n' "$haystack" | grep -Fxq "$needle"; then
+	if ! grep -Fxq "$needle" <<<"$haystack"; then
 		echo "----- output -----"
 		printf '%s\n' "$haystack"
 		echo "------------------"
@@ -51,7 +51,7 @@ assert_contains_line() {
 assert_not_contains_line() {
 	local haystack="$1"
 	local needle="$2"
-	if printf '%s\n' "$haystack" | grep -Fxq "$needle"; then
+	if grep -Fxq "$needle" <<<"$haystack"; then
 		echo "----- output -----"
 		printf '%s\n' "$haystack"
 		echo "------------------"
@@ -115,7 +115,7 @@ main() {
 		set +e
 		for c in "$TEST_CONTAINER1" "$TEST_CONTAINER2"; do
 			[[ -n "$c" ]] || continue
-			if run_uc list-all | grep -Fxq "$c"; then
+			if grep -Fxq "$c" < <(run_uc list-all); then
 				run_uc cleanup "$c" >/dev/null 2>&1 || true
 			fi
 		done
