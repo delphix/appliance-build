@@ -19,3 +19,13 @@
   ansible.builtin.apt:
     name: delphix-hyperscale
     state: present
+
+#
+# The Hyperscale application-manager is compiled for Java 21 and is launched
+# via /usr/lib/jvm/java-21-openjdk-amd64/bin/java, but the delphix-hyperscale
+# package does not declare a JDK dependency.
+#
+- name: Install OpenJDK 21 for the Hyperscale application-manager
+  ansible.builtin.apt:
+    name: openjdk-21-jre-headless
+    state: present
