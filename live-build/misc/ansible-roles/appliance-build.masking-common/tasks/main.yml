@@ -18,6 +18,7 @@
 - apt:
     name:
       - delphix-masking
+      - delphix-pvmd
       - libharfbuzz0b
       - libgraphite2-3
     state: present
