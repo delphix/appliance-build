@@ -20,9 +20,11 @@
   vars:
     ansible_python_interpreter: /usr/bin/python3
   #
-  # masking-common is required even though UCF doesn't use the masking
-  # workflow — the Delphix mgmt JVM hard-requires /opt/delphix/masking
-  # and setup_masking.sh on startup.
+  # UCF requires appliance-build.masking-common: it installs
+  # delphix-masking, which owns /opt/delphix/masking and the
+  # delphix-masking.service / delphix-fluentd.service units.
+  # APIGW-25850 removed this role from the DCT and UCF variants;
+  # APIGW-26202 re-introduces it for UCF only. DCT remains without it.
   #
   roles:
     - appliance-build.minimal-common
