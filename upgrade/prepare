@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Copyright 2018, 2019 Delphix
+# Copyright 2018, 2026 Delphix
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,20 @@
 # limitations under the License.
 #
 UPDATE_DIR=${UPDATE_DIR:-/var/dlpx-update}
+
+#
+# Where the appliance's own version reporters live. The tests point this
+# at stand-ins.
+#
+APPLIANCE_BIN=${APPLIANCE_BIN:-/usr/bin}
+
+#
+# Records that the image's payload has been extracted into the unpack
+# directory, which is the one thing a later run cannot tell from the
+# directory's contents. It stays with the image so that a later run reads
+# it there too.
+#
+EXTRACTED_MARKER=.payload-extracted
 
 function die() {
 	exit_code=$1
@@ -34,12 +48,28 @@ function usage() {
 	exit 2
 }
 
+#
+# Prints what one of the appliance's version reporters says. Releases that
+# predate a reporter have nothing for it to report, so a missing one
+# prints nothing.
+#
+function installed_property() {
+	[[ -x "$APPLIANCE_BIN/$1" ]] || return 0
+	"$APPLIANCE_BIN/$1"
+}
+
 function report_progress_inc() {
 	echo "Progress increment: $(date +%T:%N%z), $1, $2"
 }
 
 # shellcheck disable=SC2317
 function cleanup() {
+	#
+	# An extracted payload makes this directory the only copy of the image:
+	# unpack-image deletes the uploaded one before calling this script.
+	# Leave it for a later run to finish rather than reclaiming its space.
+	#
+	[[ -f "$UNPACK_DIR/$EXTRACTED_MARKER" ]] && return
 	[[ -d "$UNPACK_DIR" ]] && rm -rf "$UNPACK_DIR"
 }
 
@@ -76,12 +106,20 @@ UNPACK_DIR="$1"
 trap cleanup EXIT
 pushd "$UNPACK_DIR" &>/dev/null || die "'pushd $UNPACK_DIR' failed"
 
-for file in payload.tar.gz version.info; do
-	[[ -f "$file" ]] || die 15 "image is corrupt; missing '$file' file"
-done
+[[ -f version.info ]] || die 15 "image is corrupt; missing 'version.info' file"
 
-tar -xzf payload.tar.gz || die 14 "failed to extract payload.tar.gz"
-rm payload.tar.gz || die "failed to remove payload.tar.gz"
+#
+# A run that is interrupted between the extraction and the move below
+# leaves an unpack directory with no payload in it. That directory is
+# resumable, not corrupt, so take it as it is and carry on from here.
+#
+if [[ -f payload.tar.gz ]]; then
+	tar -xzf payload.tar.gz || die 14 "failed to extract payload.tar.gz"
+	touch "$EXTRACTED_MARKER" || die "failed to create '$EXTRACTED_MARKER' file"
+	rm payload.tar.gz || die "failed to remove payload.tar.gz"
+elif [[ ! -f "$EXTRACTED_MARKER" ]]; then
+	die 15 "image is corrupt; missing 'payload.tar.gz' file"
+fi
 
 #
 # We need to be careful when sourcing this file, since it can conflict
@@ -95,6 +133,44 @@ rm payload.tar.gz || die "failed to remove payload.tar.gz"
 [[ -n "$MINIMUM_REBOOT_OPTIONAL_VERSION" ]] ||
 	die "MINIMUM_REBOOT_OPTIONAL_VERSION variable is empty"
 
+#
+# Only a sparse image sets this. Such an image holds just the packages
+# that one other image does not already have, so every package it
+# installs that is not in it has to be present at the version that other
+# image shipped. That makes it installable on exactly the appliance that
+# image produces, and the field names it, in the form IMAGE_NAME takes
+# below. Anywhere else the upgrade gets as far as the upgrade container
+# and dies there on a package it has no source for, once the appliance
+# has already been put into upgrade mode. Refuse it here, where the
+# combined image of the same hotfix is still an option.
+#
+# An image already in place in $UPDATE_DIR passed this check when it was
+# unpacked, and applying it moves the appliance off its base, so a later
+# run over it skips the check rather than deleting it.
+#
+IMAGE_NAME="$VERSION${HOTFIX:+-$HOTFIX}"
+IMAGE_NAME="$IMAGE_NAME${PACKAGED_APP_VERSION:+-$PACKAGED_APP_VERSION}"
+if [[ -n "$REQUIRED_BASE_VERSION" ]] && ! [[ . -ef "$UPDATE_DIR/$IMAGE_NAME" ]]; then
+	INSTALLED=$("$APPLIANCE_BIN/get-appliance-version") ||
+		die "failed to determine the installed version"
+	INSTALLED_HOTFIX=$(installed_property get-hotfix-version) ||
+		die "failed to determine the installed hotfix version"
+	INSTALLED_APP_VERSION=$(installed_property get-packaged-app-version) ||
+		die "failed to determine the installed app version"
+
+	INSTALLED="$INSTALLED${INSTALLED_HOTFIX:+-$INSTALLED_HOTFIX}"
+	INSTALLED="$INSTALLED${INSTALLED_APP_VERSION:+-$INSTALLED_APP_VERSION}"
+
+	if [[ "$INSTALLED" != "$REQUIRED_BASE_VERSION" ]]; then
+		# Unusable on this appliance, so let cleanup reclaim it.
+		rm -f "$EXTRACTED_MARKER"
+		die 19 "this upgrade image applies only to version" \
+			"$REQUIRED_BASE_VERSION, and this appliance is running" \
+			"$INSTALLED; upload the combined image of this hotfix" \
+			"instead"
+	fi
+fi
+
 if $opt_x; then
 	sed -i \
 		"s/^\\(MINIMUM_REBOOT_OPTIONAL_VERSION\\)=.*$/\\1=$VERSION/" \
@@ -107,16 +183,25 @@ fi
 
 popd &>/dev/null || die "'popd' failed"
 
-if [[ -n "$HOTFIX" ]]; then
-	VERSION="$VERSION-$HOTFIX"
-fi
-if [[ -n "$PACKAGED_APP_VERSION" ]]; then
-	VERSION="$VERSION-$PACKAGED_APP_VERSION"
+VERSION="$IMAGE_NAME"
+
+#
+# -f replaces an image that is already in place. When the directory being
+# unpacked is that image, there is nothing left to replace it with.
+#
+if $opt_f && ! [[ "$UNPACK_DIR" -ef "$UPDATE_DIR/$VERSION" ]]; then
+	rm -rf "${UPDATE_DIR:?}/$VERSION" >/dev/null 2>&1
 fi
 
-$opt_f && rm -rf "${UPDATE_DIR:?}/$VERSION" >/dev/null 2>&1
-
-[[ -d "$UPDATE_DIR/$VERSION" ]] && die 18 "version $VERSION already exists"
+if [[ -d "$UPDATE_DIR/$VERSION" ]]; then
+	#
+	# The image is already in place. Unless that is this very directory,
+	# this one is a second copy of it and reclaiming it loses nothing.
+	#
+	[[ "$UNPACK_DIR" -ef "$UPDATE_DIR/$VERSION" ]] ||
+		rm -f "$UNPACK_DIR/$EXTRACTED_MARKER"
+	die 18 "version $VERSION already exists"
+fi
 
 mv "$UNPACK_DIR" "$UPDATE_DIR/$VERSION" ||
 	die "failed to move unpacked upgrade image to $UPDATE_DIR/$VERSION"

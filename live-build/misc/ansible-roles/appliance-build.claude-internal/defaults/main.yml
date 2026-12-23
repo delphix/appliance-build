@@ -1,0 +1,36 @@
+#
+# Copyright 2026 Delphix
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+---
+#
+# The Claude Code release installed, from downloads.claude.ai. Bump both together: the
+# sha256 is the linux-x64 checksum in
+# https://downloads.claude.ai/claude-code-releases/<version>/manifest.json.
+#
+claude_internal_version: "2.1.325"
+claude_internal_sha256: 0dc4f4a9a165fc60746d7ae8489712e5fc352f1e7ad4eb22e7141bd0812eb0cf
+
+#
+# The official-marketplace plugins pre-installed for the delphix user. Installed is not
+# enabled: which of these load is up to enabledPlugins in the managed drop-in, and
+# clangd-lsp is deliberately left out of it. The tasks file both installs this list and
+# checks afterwards that every entry was recorded.
+#
+claude_internal_official_plugins:
+  - superpowers
+  - pyright-lsp
+  - rust-analyzer-lsp
+  - clangd-lsp
