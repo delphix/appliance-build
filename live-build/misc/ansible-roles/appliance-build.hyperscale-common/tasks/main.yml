@@ -15,7 +15,15 @@
 #
 
 ---
-- name: Install the Hyperscale Compliance package
+#
+# The Hyperscale application-manager is compiled for Java 21 and is launched
+# via /usr/lib/jvm/java-21-openjdk-amd64/bin/java, but the delphix-hyperscale
+# package does not declare a JDK dependency. Install the runtime in the same
+# apt transaction so it is present when the package is configured.
+#
+- name: Install Java 21 runtime and the Hyperscale Compliance package
   ansible.builtin.apt:
-    name: delphix-hyperscale
+    name:
+      - openjdk-21-jre-headless
+      - delphix-hyperscale
     state: present
