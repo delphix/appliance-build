@@ -1,0 +1,52 @@
+#
+# Copyright 2026 Delphix
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+---
+# Ori launches the harnesses installed by the other roles (ori claude, ori codex, ...)
+# through OpenRouter, finding each on PATH. The release asset is the standalone
+# executable itself. Each user signs in with ori login; no credentials are installed.
+- name: Install ori
+  ansible.builtin.include_role:
+    name: appliance-build.agents-internal
+    tasks_from: install-release
+  vars:
+    release_name: ori
+    release_version: "{{ ori_internal_version }}"
+    release_url: "https://github.com/OpenRouterLabs/ori-releases/releases/download/cli-{{ ori_internal_version }}/ori-linux-x64"
+    release_sha256: "{{ ori_internal_sha256 }}"
+    release_archive: false
+    release_binary: ori
+
+- name: Create the ori machine configuration directory
+  ansible.builtin.file:
+    path: /etc/ori
+    state: directory
+    mode: "0755"
+
+# ori applies the env block of /etc/ori/config.json for every user, over their own
+# configuration and environment. Updates are off because the image pins the release;
+# ori update then says the installation is managed instead of trying to replace it.
+# ori ignores env values that aren't strings, hence "1" rather than true.
+- name: Install the ori machine configuration
+  ansible.builtin.copy:
+    dest: /etc/ori/config.json
+    mode: "0644"
+    content: |
+      {
+        "env": {
+          "ORI_DISABLE_UPDATES": "1"
+        }
+      }

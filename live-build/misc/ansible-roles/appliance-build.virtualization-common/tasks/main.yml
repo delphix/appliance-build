@@ -1,5 +1,5 @@
 #
-# Copyright 2018 Delphix
+# Copyright 2018, 2026 Delphix
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,11 @@
 - apt:
     name: delphix-virtualization
     state: present
+
+- apt:
+    name: host-jdks
+    state: present
+  when: install_host_jdks | bool
 
 - file:
     path: /var/opt/delphix
@@ -68,14 +73,21 @@
     - nginx.service
     - postgresql.service
     - telegraf.service
+    - influxdb.service
 
 #
 # The services in this section should be disabled & masked initially, but
 # can be later dynamically enabled by the appliance.
 #
+# delphix-fluentd.service and delphix-masking.service are owned by the
+# delphix-masking package, which isn't installed on variants (DCT) that
+# don't include the masking-common role; "disable" on a unit that doesn't
+# exist fails, so it's allowed to fail here. "mask" always succeeds
+# regardless of whether the unit exists.
+#
 - name: Disable and mask services that should not be running by default
   shell: |
-    systemctl disable {{ item }}
+    systemctl disable {{ item }} || true
     systemctl mask {{ item }}
   with_items:
     - delphix-fluentd.service
