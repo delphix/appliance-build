@@ -678,8 +678,8 @@ dpkg-query -Wf '${Conffiles}\n' | awk '$3 == "obsolete" {print $1}' |
 	done || die "failed to remove obsolete package configuration files"
 
 #
-# The systemd package re-executes PID 1 and restarts journald and
-# networkd on upgrade, but leaves systemd-logind running its old binary
+# The systemd upgrade above re-executes PID 1, and the package restarts
+# journald and networkd, but systemd-logind keeps running its old binary
 # until the next boot. A newer pam_systemd can ask that logind for a
 # session class it doesn't know, which fails user sessions and the user
 # managers they start. Restart logind so it matches pam_systemd.
