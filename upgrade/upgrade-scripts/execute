@@ -693,6 +693,16 @@ dpkg-query -Wf '${Conffiles}\n' | awk '$3 == "obsolete" {print $1}' |
 	done || die "failed to remove obsolete package configuration files"
 
 #
+# The systemd upgrade above re-executes PID 1, and the package restarts
+# journald and networkd, but systemd-logind keeps running its old binary
+# until the next boot. A newer pam_systemd can ask that logind for a
+# session class it doesn't know, which fails user sessions and the user
+# managers they start. Restart logind so it matches pam_systemd.
+#
+systemctl try-restart systemd-logind.service ||
+	die "failed to restart systemd-logind"
+
+#
 # Now that all the packages have been installed, delete the newly created
 # central /etc/apt/sources.list and also empty out the /etc/apt/sources.list.d/ directory
 # again in case packages added their own sources.
