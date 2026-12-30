@@ -598,6 +598,21 @@ fi
 verify_packages_installed "$RUNNING_KERNEL_PACKAGES"
 
 #
+# The NTP migration above only enables chrony, and the purges above
+# stopped the old NTP daemon, so nothing keeps time until the next boot.
+# An upgrade that defers its reboot can run for days like that, so start
+# chrony now if it's enabled, which also covers a resumed upgrade whose
+# first run already migrated it. A container shares the host's clock and
+# has CAP_SYS_TIME, so don't start a second time daemon there. A failure
+# here doesn't fail the upgrade, since the reboot starts chrony anyway.
+#
+if ! systemd-detect-virt -qc &&
+	[[ "$(systemctl is-enabled chrony.service 2>/dev/null)" == enabled ]]; then
+	systemctl start chrony.service ||
+		echo "$(basename "$0"): warning: failed to start chrony.service" >&2
+fi
+
+#
 # Additionally, we've seen packages get removed but remain in the "rc"
 # state; i.e. the package is removed, but configuration files linger.
 #
