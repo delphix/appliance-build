@@ -294,6 +294,20 @@ if compare_versions "$CURRENT_VERSION" lt "2025.6.0.0-0"; then
 fi
 
 #
+# The python3-rtslib-fb postinst restarts rtslib-fb-targetctl when the
+# package is upgraded. delphix-mgmt requires that service, so systemd
+# would restart the mgmt stack with it, mid-upgrade; the "Restart=no"
+# drop-in below doesn't stop a restart that comes from a dependency.
+# Mask it for the package phase: invoke-rc.d skips a restart of a masked
+# unit. While it's masked, systemd refuses to start delphix-mgmt or
+# delphix.target, so the trap unmasks it if this script fails before the
+# unmask below.
+#
+systemctl mask --runtime rtslib-fb-targetctl.service ||
+	die "failed to mask rtslib-fb-targetctl.service"
+trap 'systemctl unmask --runtime rtslib-fb-targetctl.service' EXIT
+
+#
 # DLPX-97495: disarm delphix-mgmt's restart so a JVM that crashes against
 # dpkg-replaced libraries isn't resurrected mid-upgrade (which would strand the
 # FULL auto-reboot trigger). Re-armed before the final delphix.target restart.
@@ -718,6 +732,14 @@ if compare_versions "$CURRENT_VERSION" lt "2025.6.0.0-0"; then
 	#
 	systemctl unmask docker.service
 fi
+
+#
+# Unmask rtslib-fb-targetctl, masked before the packages were upgraded,
+# so the delphix.target restart below can start delphix-mgmt.
+#
+systemctl unmask --runtime rtslib-fb-targetctl.service ||
+	die "failed to unmask rtslib-fb-targetctl.service"
+trap - EXIT
 
 #
 # DLPX-97495: re-arm delphix-mgmt's automatic restart (disarmed near the start
