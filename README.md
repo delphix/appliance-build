@@ -14,7 +14,8 @@ and booting an image — see [`docs/testing/`](docs/testing/README.md).
 
 ## Quickstart (for the impatient)
 
-Run this command on "dlpxdc.co" to create the VM used to do the build:
+Run this command on "dlpxdc.co" to create the VM used to do the build, from the
+build server group of the branch you build (here, develop):
 
     $ dc clone-latest --size COMPUTE_LARGE dlpx-internal-buildserver-develop $USER-bootstrap
 
