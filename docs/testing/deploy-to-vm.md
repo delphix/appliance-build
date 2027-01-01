@@ -7,7 +7,7 @@ image that includes the change, then booting it.
 ## Local build + boot verification
 
 From a build VM (see the root [`README.md`](../../README.md)'s own Quickstart for provisioning
-one, e.g. `dc clone-latest --size COMPUTE_LARGE dlpx-internal-buildserver-develop $USER-bootstrap`,
+one from the build server group of the branch you build, e.g. `dc clone-latest --size COMPUTE_LARGE dlpx-internal-buildserver-<branch> $USER-bootstrap`,
 or the fuller `bootstrap-20-04` DCenter-on-AWS flow also documented there), with this repo checked
 out and `ansible-playbook bootstrap/playbook.yml` already run once to configure the host, build for
 **`Kvm`** specifically — `live-build/build.gradle`'s own `artifactTypes` map only produces a
